@@ -39,6 +39,7 @@ Add a single authentication page with Login and Register tabs, opening on Login.
 - On successful registration, return to Login and show a success message. Do not automatically call Login or establish an authenticated frontend state after registration.
 - Use `POST /api/auth/logout` to end the session.
 - The login API sets an HttpOnly cookie with a one-hour lifetime. The frontend must send credentialed requests for authentication and protected task APIs; it must not read or store the auth token.
+- Scope the login cookie to `/` so protected task routes receive it and logout clears the same cookie path.
 - Restore a session by loading the protected task list when the app opens. A 401 means the visitor is unauthenticated and should see Login. Do not add a separate current-user endpoint as part of this feature.
 - The login response supplies the user's name. Keep only that non-secret display name in per-tab session storage so it remains visible after a page reload; clear it after logout or a protected-request 401.
 - Show the user's name and a Logout button in the task workspace's top-right area.
@@ -63,7 +64,7 @@ Add a single authentication page with Login and Register tabs, opening on Login.
 
 ## Out of Scope
 
-- Changes to the backend registration, login, logout, cookie, or task APIs.
+- Changes to the backend registration, login, logout, or task API behavior, except scoping the login cookie to `/` so it is sent to protected task routes and can be cleared by logout.
 - A new current-user endpoint or changes to the authentication token format or lifetime.
 - Password reset, forgot-password, email verification, multi-factor authentication, social login, or account-profile management.
 - Remember-me controls, cross-tab session synchronization, or persistent storage of credentials or auth tokens.
