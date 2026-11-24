@@ -4,8 +4,14 @@ import './App.css'
 const API_URL = 'http://localhost:3000/tasks'
 const API_BASE_URL = 'http://localhost:3000'
 const PAGE_SIZE = 5
+const AUTH_USER_NAME_KEY = 'taskflow.userName'
 
-async function readMutationResponse(response, fallbackMessage) {
+async function readMutationResponse(response, fallbackMessage, onUnauthorized) {
+  if (response.status === 401 && onUnauthorized) {
+    onUnauthorized()
+    throw new Error('Your session has expired. Please log in again.')
+  }
+
   let result
   try {
     result = await response.json()
@@ -20,7 +26,193 @@ async function readMutationResponse(response, fallbackMessage) {
   return result
 }
 
+function AuthPage({ onAuthenticated, notice }) {
+  const [mode, setMode] = useState('login')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+
+  async function submitAuthForm(event) {
+    event.preventDefault()
+    if (submitting) {
+      return
+    }
+
+    setSubmitting(true)
+    setError('')
+    setSuccessMessage('')
+    try {
+      const isRegistering = mode === 'register'
+      const endpoint = isRegistering ? 'register' : 'login'
+      const body = isRegistering
+        ? { name: name.trim(), email: email.trim(), password }
+        : { email: email.trim(), password }
+      const response = await fetch(`${API_BASE_URL}/api/auth/${endpoint}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const result = await readMutationResponse(
+        response,
+        isRegistering ? 'Unable to register.' : 'Unable to log in.',
+      )
+
+      if (isRegistering) {
+        setMode('login')
+        setPassword('')
+        setSuccessMessage('Account created successfully. Please log in.')
+        return
+      }
+
+      if (
+        !result.data ||
+        typeof result.data.name !== 'string' ||
+        typeof result.data.email !== 'string'
+      ) {
+        throw new Error('The authentication response was invalid.')
+      }
+
+      onAuthenticated(result.data)
+    } catch (requestError) {
+      setError(requestError.message || 'Unable to log in.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  function changeMode(nextMode) {
+    setMode(nextMode)
+    setError('')
+    setSuccessMessage('')
+  }
+
+  const message = successMessage || notice
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <div className="auth-brand" aria-label="Taskflow">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="m5 12.5 4.2 4.2L19 7"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span>Taskflow</span>
+        </div>
+        <p className="eyebrow">YOUR PERSONAL WORKSPACE</p>
+        <h1 id="auth-title">
+          {mode === 'login' ? 'Welcome back' : 'Create your account'}
+        </h1>
+        <p className="auth-description">
+          {mode === 'login'
+            ? 'Log in to pick up where you left off.'
+            : 'Sign up to start organizing your tasks.'}
+        </p>
+
+        <div className="auth-tabs" role="tablist" aria-label="Account access">
+          <button
+            className={`auth-tab${mode === 'login' ? ' is-active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => changeMode('login')}
+          >
+            Login
+          </button>
+          <button
+            className={`auth-tab${mode === 'register' ? ' is-active' : ''}`}
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            onClick={() => changeMode('register')}
+          >
+            Register
+          </button>
+        </div>
+
+        {message && (
+          <p className="auth-message auth-success" role="status">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p className="auth-message auth-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <form className="auth-form" onSubmit={submitAuthForm}>
+          {mode === 'register' && (
+            <label className="auth-field" htmlFor="auth-name">
+              <span>Name</span>
+              <input
+                id="auth-name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                disabled={submitting}
+              />
+            </label>
+          )}
+          <label className="auth-field" htmlFor="auth-email">
+            <span>Email</span>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              disabled={submitting}
+            />
+          </label>
+          <label className="auth-field" htmlFor="auth-password">
+            <span>Password</span>
+            <input
+              id="auth-password"
+              name="password"
+              type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+              disabled={submitting}
+            />
+          </label>
+          <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
+            {submitting
+              ? mode === 'login' ? 'Logging in…' : 'Registering…'
+              : mode === 'login' ? 'Log in' : 'Create account'}
+          </button>
+        </form>
+      </section>
+    </main>
+  )
+}
+
 function App() {
+  const [authStatus, setAuthStatus] = useState('checking')
+  const authStatusRef = useRef('checking')
+  const [userName, setUserName] = useState(
+    () => window.sessionStorage.getItem(AUTH_USER_NAME_KEY) || '',
+  )
+  const [authNotice, setAuthNotice] = useState('')
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const [view, setView] = useState('tasks')
   const [tasks, setTasks] = useState([])
   const [title, setTitle] = useState('')
@@ -45,6 +237,15 @@ function App() {
   const [error, setError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
 
+  function expireSession(message) {
+    window.sessionStorage.removeItem(AUTH_USER_NAME_KEY)
+    setUserName('')
+    setAuthNotice(message)
+    authStatusRef.current = 'anonymous'
+    setAuthStatus('anonymous')
+    setRetryCount((count) => count + 1)
+  }
+
   useEffect(() => {
     if (!deleteCandidate) {
       deleteTriggerRef.current?.focus()
@@ -52,6 +253,10 @@ function App() {
   }, [deleteCandidate])
 
   useEffect(() => {
+    if (authStatusRef.current === 'anonymous') {
+      return undefined
+    }
+
     const controller = new AbortController()
     const params = new URLSearchParams({
       page: String(page),
@@ -73,8 +278,22 @@ function App() {
 
       try {
         const response = await fetch(`${API_URL}?${params}`, {
+          credentials: 'include',
           signal: controller.signal,
         })
+
+        if (response.status === 401) {
+          const wasAuthenticated = authStatusRef.current === 'authenticated'
+          setTasks([])
+          setError('')
+          expireSession(
+            wasAuthenticated
+              ? 'Your session has expired. Please log in again.'
+              : '',
+          )
+          return
+        }
+
         const result = await response.json()
 
         if (!response.ok || !result.success) {
@@ -90,6 +309,8 @@ function App() {
 
         setTasks(result.data)
         setTotalCount(result.meta.totalCount)
+        authStatusRef.current = 'authenticated'
+        setAuthStatus('authenticated')
         const totalPages = Math.max(1, Math.ceil(result.meta.totalCount / PAGE_SIZE))
         if (page > totalPages) {
           setPage(totalPages)
@@ -109,6 +330,43 @@ function App() {
     return () => controller.abort()
   }, [page, appliedTitle, appliedCompleted, sortBy, order, retryCount])
 
+  function handleAuthenticated(user) {
+    window.sessionStorage.setItem(AUTH_USER_NAME_KEY, user.name)
+    setUserName(user.name)
+    setAuthNotice('')
+    setLogoutError('')
+    authStatusRef.current = 'authenticated'
+    setAuthStatus('authenticated')
+    setError('')
+    setRetryCount((count) => count + 1)
+  }
+
+  async function logout() {
+    if (loggingOut) {
+      return
+    }
+
+    setLoggingOut(true)
+    setLogoutError('')
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      })
+      await readMutationResponse(response, 'Unable to log out.')
+      window.sessionStorage.removeItem(AUTH_USER_NAME_KEY)
+      setUserName('')
+      setAuthNotice('You have been logged out.')
+      authStatusRef.current = 'anonymous'
+      setAuthStatus('anonymous')
+      setRetryCount((count) => count + 1)
+    } catch (requestError) {
+      setLogoutError(requestError.message || 'Unable to log out. Please try again.')
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+
   async function createTask(event) {
     event.preventDefault()
 
@@ -122,10 +380,15 @@ function App() {
     try {
       const response = await fetch(`${API_BASE_URL}/addTask`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: trimmedTitle }),
       })
-      const result = await readMutationResponse(response, 'Unable to create task.')
+      const result = await readMutationResponse(
+        response,
+        'Unable to create task.',
+        () => expireSession('Your session has expired. Please log in again.'),
+      )
 
       if (!result.data || typeof result.data !== 'object') {
         throw new Error('The task response was invalid.')
@@ -156,10 +419,15 @@ function App() {
     try {
       const response = await fetch(`${API_BASE_URL}/updateTask/${taskId}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
       })
-      const result = await readMutationResponse(response, 'Unable to update task.')
+      const result = await readMutationResponse(
+        response,
+        'Unable to update task.',
+        () => expireSession('Your session has expired. Please log in again.'),
+      )
       if (!result.data || typeof result.data !== 'object') {
         throw new Error('The task response was invalid.')
       }
@@ -202,8 +470,13 @@ function App() {
     try {
       const response = await fetch(`${API_BASE_URL}/deleteTask/${task.id}`, {
         method: 'DELETE',
+        credentials: 'include',
       })
-      await readMutationResponse(response, 'Unable to delete task.')
+      await readMutationResponse(
+        response,
+        'Unable to delete task.',
+        () => expireSession('Your session has expired. Please log in again.'),
+      )
       deleteTriggerRef.current = null
       setDeleteCandidate(null)
       setRetryCount((count) => count + 1)
@@ -254,6 +527,37 @@ function App() {
     }
     const date = new Date(value)
     return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString()
+  }
+
+  if (authStatus === 'anonymous') {
+    return <AuthPage onAuthenticated={handleAuthenticated} notice={authNotice} />
+  }
+
+  if (authStatus === 'checking' && error) {
+    return (
+      <main className="auth-screen">
+        <section className="auth-card auth-check-error" aria-labelledby="session-check-title">
+          <h1 id="session-check-title">Unable to verify your session</h1>
+          <p className="auth-description" role="alert">{error}</p>
+          <button
+            className="button button-primary auth-submit"
+            type="button"
+            onClick={() => setRetryCount((count) => count + 1)}
+          >
+            Retry
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  if (authStatus === 'checking') {
+    return (
+      <main className="auth-screen" role="status" aria-live="polite">
+        <span className="loading-spinner" aria-hidden="true" />
+        Checking your session…
+      </main>
+    )
   }
 
   return (
@@ -324,11 +628,26 @@ function App() {
       <main className="main-content">
         <header className="topbar">
           <span className="breadcrumb">Workspace</span>
-          <span className="topbar-status">
-            <span className="status-dot" aria-hidden="true" />
-            Personal space
-          </span>
+          <div className="topbar-account">
+            <span className="topbar-status">
+              <span className="status-dot" aria-hidden="true" />
+              <span className="topbar-user">{userName || 'Personal space'}</span>
+            </span>
+            <button
+              className="button button-secondary logout-button"
+              type="button"
+              onClick={logout}
+              disabled={loggingOut}
+            >
+              {loggingOut ? 'Logging out…' : 'Logout'}
+            </button>
+          </div>
         </header>
+        {logoutError && (
+          <p className="mutation-error logout-error" role="alert">
+            {logoutError}
+          </p>
+        )}
 
         {view === 'tasks' ? (
           <section className="page-section" aria-labelledby="page-title">

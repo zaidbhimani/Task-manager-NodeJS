@@ -36,7 +36,9 @@
 .button:focus-visible,
 .create-form input:focus-visible,
 .task-checkbox:focus-visible,
-.inline-edit-form input:focus-visible {
+.inline-edit-form input:focus-visible,
+.auth-form input:focus-visible,
+.auth-tab:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -142,6 +144,28 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+.topbar-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-user {
+  overflow: hidden;
+  max-width: 180px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout-button {
+  min-height: 34px;
+  padding-inline: 12px;
+}
+
+.logout-error {
+  margin: 14px 52px 0;
 }
 
 .status-dot {
@@ -658,6 +682,170 @@
   margin-top: 27px;
 }
 
+.auth-screen {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 18px;
+  color: var(--text-secondary);
+}
+
+.auth-card {
+  width: min(100%, 430px);
+  padding: 34px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0, var(--glow), transparent 58%),
+    var(--surface);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.24);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 38px;
+  color: var(--text-strong);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+}
+
+.auth-brand .brand-mark {
+  width: 30px;
+  height: 30px;
+}
+
+.auth-brand .brand-mark svg {
+  width: 21px;
+  height: 21px;
+}
+
+.auth-card .eyebrow {
+  margin-bottom: 9px;
+  color: var(--accent-strong);
+}
+
+.auth-card h1 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+}
+
+.auth-description {
+  margin: 9px 0 24px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 22px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--input-bg);
+}
+
+.auth-tab {
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.auth-tab:hover {
+  color: var(--text-strong);
+}
+
+.auth-tab.is-active {
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 7px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.auth-field input {
+  width: 100%;
+  height: 42px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--input-bg);
+  color: var(--text-strong);
+  font-size: 13px;
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 43px;
+  margin-top: 5px;
+}
+
+.auth-message {
+  margin: 0 0 15px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-success {
+  border-color: rgba(99, 215, 162, 0.3);
+  background: var(--status-soft);
+  color: var(--status);
+}
+
+.auth-error {
+  border-color: rgba(255, 120, 120, 0.35);
+  background: rgba(160, 45, 54, 0.12);
+  color: #ffaaaa;
+}
+
+.auth-check-error {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-check-error .auth-description {
+  margin: 0;
+}
+
+.auth-check-error .auth-submit {
+  margin-top: 4px;
+}
+
+.auth-screen .loading-spinner {
+  flex: 0 0 18px;
+}
+
 @media (max-width: 720px) {
   .sidebar {
     flex-basis: 178px;
@@ -671,6 +859,14 @@
   .topbar {
     height: 59px;
     padding-inline: 24px;
+  }
+
+  .topbar-account {
+    gap: 8px;
+  }
+
+  .topbar-user {
+    max-width: 115px;
   }
 
   .page-section {
@@ -729,8 +925,25 @@
     font-size: 10px;
   }
 
+  .topbar-account {
+    gap: 6px;
+  }
+
   .topbar-status {
     gap: 6px;
+  }
+
+  .topbar-user {
+    max-width: 75px;
+  }
+
+  .logout-button {
+    min-height: 32px;
+    padding-inline: 8px;
+  }
+
+  .logout-error {
+    margin-inline: 15px;
   }
 
   .page-section {
@@ -783,6 +996,10 @@
 
   .create-form {
     padding: 18px 14px;
+  }
+
+  .auth-card {
+    padding: 26px 20px;
   }
 }
 
