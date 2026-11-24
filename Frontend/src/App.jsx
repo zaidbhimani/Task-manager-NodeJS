@@ -246,6 +246,10 @@ function App() {
     setRetryCount((count) => count + 1)
   }
 
+  function expireMutationSession() {
+    expireSession('Your session has expired. Please log in again.')
+  }
+
   useEffect(() => {
     if (!deleteCandidate) {
       deleteTriggerRef.current?.focus()
@@ -387,7 +391,7 @@ function App() {
       const result = await readMutationResponse(
         response,
         'Unable to create task.',
-        () => expireSession('Your session has expired. Please log in again.'),
+        expireMutationSession,
       )
 
       if (!result.data || typeof result.data !== 'object') {
@@ -426,7 +430,7 @@ function App() {
       const result = await readMutationResponse(
         response,
         'Unable to update task.',
-        () => expireSession('Your session has expired. Please log in again.'),
+        expireMutationSession,
       )
       if (!result.data || typeof result.data !== 'object') {
         throw new Error('The task response was invalid.')
@@ -475,7 +479,7 @@ function App() {
       await readMutationResponse(
         response,
         'Unable to delete task.',
-        () => expireSession('Your session has expired. Please log in again.'),
+        expireMutationSession,
       )
       deleteTriggerRef.current = null
       setDeleteCandidate(null)
