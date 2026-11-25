@@ -1,31 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import './App.css'
+import {
+  API_BASE_URL,
+  SESSION_EXPIRED_MESSAGE,
+  readMutationResponse,
+  useAuthSession,
+} from './useAuthSession'
 
 const API_URL = 'http://localhost:3000/tasks'
-const API_BASE_URL = 'http://localhost:3000'
 const PAGE_SIZE = 5
-const AUTH_USER_NAME_KEY = 'taskflow.userName'
-const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please log in again.'
-
-async function readMutationResponse(response, fallbackMessage, onUnauthorized) {
-  if (response.status === 401 && onUnauthorized) {
-    onUnauthorized()
-    throw new Error(SESSION_EXPIRED_MESSAGE)
-  }
-
-  let result
-  try {
-    result = await response.json()
-  } catch {
-    throw new Error('The server returned an invalid response.')
-  }
-
-  if (!response.ok || !result?.success) {
-    throw new Error(result?.message || fallbackMessage)
-  }
-
-  return result
-}
 
 function AuthPage({ onAuthenticated, notice }) {
   const [mode, setMode] = useState('login')
@@ -205,14 +188,22 @@ function AuthPage({ onAuthenticated, notice }) {
 }
 
 function App() {
-  const [authStatus, setAuthStatus] = useState('checking')
-  const authStatusRef = useRef('checking')
-  const [userName, setUserName] = useState(
-    () => window.sessionStorage.getItem(AUTH_USER_NAME_KEY) || '',
-  )
-  const [authNotice, setAuthNotice] = useState('')
-  const [loggingOut, setLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
+  const {
+    authStatus,
+    authStatusRef,
+    userName,
+    authNotice,
+    loggingOut,
+    logoutError,
+    taskRefreshVersion,
+    expireSession,
+    handleSessionExpired,
+    handleAuthenticated,
+    markAuthenticated,
+    logout,
+    retrySessionCheck,
+    refreshTasks,
+  } = useAuthSession()
   const [view, setView] = useState('tasks')
   const [tasks, setTasks] = useState([])
   const [title, setTitle] = useState('')
@@ -235,20 +226,6 @@ function App() {
   const [order, setOrder] = useState('DESC')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [retryCount, setRetryCount] = useState(0)
-
-  function expireSession(message) {
-    window.sessionStorage.removeItem(AUTH_USER_NAME_KEY)
-    setUserName('')
-    setAuthNotice(message)
-    authStatusRef.current = 'anonymous'
-    setAuthStatus('anonymous')
-    setRetryCount((count) => count + 1)
-  }
-
-  function handleSessionExpired() {
-    expireSession(SESSION_EXPIRED_MESSAGE)
-  }
 
   useEffect(() => {
     if (!deleteCandidate) {
@@ -313,8 +290,7 @@ function App() {
 
         setTasks(result.data)
         setTotalCount(result.meta.totalCount)
-        authStatusRef.current = 'authenticated'
-        setAuthStatus('authenticated')
+        markAuthenticated()
         const totalPages = Math.max(1, Math.ceil(result.meta.totalCount / PAGE_SIZE))
         if (page > totalPages) {
           setPage(totalPages)
@@ -332,44 +308,17 @@ function App() {
 
     loadTasks()
     return () => controller.abort()
-  }, [page, appliedTitle, appliedCompleted, sortBy, order, retryCount])
-
-  function handleAuthenticated(user) {
-    window.sessionStorage.setItem(AUTH_USER_NAME_KEY, user.name)
-    setUserName(user.name)
-    setAuthNotice('')
-    setLogoutError('')
-    authStatusRef.current = 'authenticated'
-    setAuthStatus('authenticated')
-    setError('')
-    setRetryCount((count) => count + 1)
-  }
-
-  async function logout() {
-    if (loggingOut) {
-      return
-    }
-
-    setLoggingOut(true)
-    setLogoutError('')
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      await readMutationResponse(response, 'Unable to log out.')
-      window.sessionStorage.removeItem(AUTH_USER_NAME_KEY)
-      setUserName('')
-      setAuthNotice('You have been logged out.')
-      authStatusRef.current = 'anonymous'
-      setAuthStatus('anonymous')
-      setRetryCount((count) => count + 1)
-    } catch (requestError) {
-      setLogoutError(requestError.message || 'Unable to log out. Please try again.')
-    } finally {
-      setLoggingOut(false)
-    }
-  }
+  }, [
+    page,
+    appliedTitle,
+    appliedCompleted,
+    sortBy,
+    order,
+    taskRefreshVersion,
+    authStatusRef,
+    expireSession,
+    markAuthenticated,
+  ])
 
   async function createTask(event) {
     event.preventDefault()
@@ -405,7 +354,7 @@ function App() {
       setAppliedCompleted('all')
       setPage(1)
       setView('tasks')
-      setRetryCount((count) => count + 1)
+      refreshTasks()
     } catch (requestError) {
       setCreateError(requestError.message || 'Unable to create task.')
     } finally {
@@ -436,7 +385,7 @@ function App() {
         throw new Error('The task response was invalid.')
       }
 
-      setRetryCount((count) => count + 1)
+      refreshTasks()
       return true
     } catch (requestError) {
       setTaskActionError(requestError.message || 'Unable to update task.')
@@ -483,7 +432,7 @@ function App() {
       )
       deleteTriggerRef.current = null
       setDeleteCandidate(null)
-      setRetryCount((count) => count + 1)
+      refreshTasks()
     } catch (requestError) {
       setDeleteCandidate(null)
       setTaskActionError(requestError.message || 'Unable to delete task.')
@@ -546,7 +495,7 @@ function App() {
           <button
             className="button button-primary auth-submit"
             type="button"
-            onClick={() => setRetryCount((count) => count + 1)}
+            onClick={retrySessionCheck}
           >
             Retry
           </button>
@@ -728,7 +677,7 @@ function App() {
                 <button
                   className="button button-secondary"
                   type="button"
-                  onClick={() => setRetryCount((count) => count + 1)}
+                  onClick={retrySessionCheck}
                 >
                   Retry
                 </button>
