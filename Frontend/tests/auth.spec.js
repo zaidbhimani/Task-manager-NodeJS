@@ -20,6 +20,31 @@ async function respondJson(route, body, status = 200, extraHeaders = {}) {
   })
 }
 
+async function respondToPreflight(route) {
+  if (route.request().method() !== 'OPTIONS') {
+    return false
+  }
+  await route.fulfill({ status: 204, headers: corsHeaders })
+  return true
+}
+
+async function respondToTaskList(route, authenticated, {
+  data = [],
+  page = 1,
+  totalCount = data.length,
+  expire = false,
+} = {}) {
+  if (!authenticated || expire) {
+    await respondJson(route, { success: false, message: 'Please login first' }, 401)
+    return
+  }
+  await respondJson(route, {
+    success: true,
+    data,
+    meta: { page, offset: 5, totalCount },
+  })
+}
+
 test('gates the task workspace behind login and reports authentication errors', async ({ page }) => {
   let authenticated = false
   const loginRequests = []
@@ -27,21 +52,12 @@ test('gates the task workspace behind login and reports authentication errors', 
     const request = route.request()
     const url = new URL(request.url())
 
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: corsHeaders })
+    if (await respondToPreflight(route)) {
       return
     }
 
     if (request.method() === 'GET' && url.pathname === '/tasks') {
-      if (!authenticated) {
-        await respondJson(route, { success: false, message: 'Please login first' }, 401)
-        return
-      }
-      await respondJson(route, {
-        success: true,
-        data: [],
-        meta: { page: 1, offset: 5, totalCount: 0 },
-      })
+      await respondToTaskList(route, authenticated)
       return
     }
 
@@ -62,7 +78,7 @@ test('gates the task workspace behind login and reports authentication errors', 
         {
           success: true,
           message: 'Login successful',
-          data: { id: 1, name: 'Ada Lovelace', email: 'ada@example.com' },
+          data: { id: 1, name: 'Ada Lovelace' },
         },
         200,
         { 'Set-Cookie': 'token=mock-token; Path=/; HttpOnly; SameSite=Lax' },
@@ -111,21 +127,12 @@ test('registers an account, then returns to login without signing in automatical
     const request = route.request()
     const url = new URL(request.url())
 
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: corsHeaders })
+    if (await respondToPreflight(route)) {
       return
     }
 
     if (request.method() === 'GET' && url.pathname === '/tasks') {
-      if (!authenticated) {
-        await respondJson(route, { success: false, message: 'Please login first' }, 401)
-        return
-      }
-      await respondJson(route, {
-        success: true,
-        data: [],
-        meta: { page: 1, offset: 5, totalCount: 0 },
-      })
+      await respondToTaskList(route, authenticated)
       return
     }
 
@@ -217,15 +224,14 @@ test('returns to login when a protected task request reports an expired session'
     const request = route.request()
     const url = new URL(request.url())
 
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: corsHeaders })
+    if (await respondToPreflight(route)) {
       return
     }
 
     if (request.method() === 'GET' && url.pathname === '/tasks') {
       if (!authenticated || expireNextTaskRequest) {
         expireNextTaskRequest = false
-        await respondJson(route, { success: false, message: 'Please login first' }, 401)
+        await respondToTaskList(route, authenticated, { expire: true })
         return
       }
 
@@ -277,21 +283,12 @@ test('logs out successfully and preserves the workspace when logout fails', asyn
     const request = route.request()
     const url = new URL(request.url())
 
-    if (request.method() === 'OPTIONS') {
-      await route.fulfill({ status: 204, headers: corsHeaders })
+    if (await respondToPreflight(route)) {
       return
     }
 
     if (request.method() === 'GET' && url.pathname === '/tasks') {
-      if (!authenticated) {
-        await respondJson(route, { success: false, message: 'Please login first' }, 401)
-        return
-      }
-      await respondJson(route, {
-        success: true,
-        data: [],
-        meta: { page: 1, offset: 5, totalCount: 0 },
-      })
+      await respondToTaskList(route, authenticated)
       return
     }
 
@@ -319,6 +316,14 @@ test('logs out successfully and preserves the workspace when logout fails', asyn
           route,
           { success: false, message: 'Service unavailable' },
           503,
+        )
+        return
+      }
+      if (logoutCount === 2) {
+        await respondJson(
+          route,
+          { success: false, message: 'Logout rejected' },
+          401,
         )
         return
       }
@@ -353,7 +358,12 @@ test('logs out successfully and preserves the workspace when logout fails', asyn
   await expect(page.getByText('Katherine Johnson')).toBeVisible()
 
   await page.getByRole('button', { name: 'Logout' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Logout rejected')
+  await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible()
+  await expect(page.getByText('Katherine Johnson')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Logout' }).click()
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   await expect(page.getByRole('status')).toHaveText('You have been logged out.')
-  expect(logoutCount).toBe(2)
+  expect(logoutCount).toBe(3)
 })

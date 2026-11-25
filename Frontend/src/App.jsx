@@ -5,11 +5,12 @@ const API_URL = 'http://localhost:3000/tasks'
 const API_BASE_URL = 'http://localhost:3000'
 const PAGE_SIZE = 5
 const AUTH_USER_NAME_KEY = 'taskflow.userName'
+const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please log in again.'
 
 async function readMutationResponse(response, fallbackMessage, onUnauthorized) {
   if (response.status === 401 && onUnauthorized) {
     onUnauthorized()
-    throw new Error('Your session has expired. Please log in again.')
+    throw new Error(SESSION_EXPIRED_MESSAGE)
   }
 
   let result
@@ -70,8 +71,7 @@ function AuthPage({ onAuthenticated, notice }) {
 
       if (
         !result.data ||
-        typeof result.data.name !== 'string' ||
-        typeof result.data.email !== 'string'
+        typeof result.data.name !== 'string'
       ) {
         throw new Error('The authentication response was invalid.')
       }
@@ -246,8 +246,8 @@ function App() {
     setRetryCount((count) => count + 1)
   }
 
-  function expireMutationSession() {
-    expireSession('Your session has expired. Please log in again.')
+  function handleSessionExpired() {
+    expireSession(SESSION_EXPIRED_MESSAGE)
   }
 
   useEffect(() => {
@@ -292,7 +292,7 @@ function App() {
           setError('')
           expireSession(
             wasAuthenticated
-              ? 'Your session has expired. Please log in again.'
+              ? SESSION_EXPIRED_MESSAGE
               : '',
           )
           return
@@ -391,7 +391,7 @@ function App() {
       const result = await readMutationResponse(
         response,
         'Unable to create task.',
-        expireMutationSession,
+        handleSessionExpired,
       )
 
       if (!result.data || typeof result.data !== 'object') {
@@ -430,7 +430,7 @@ function App() {
       const result = await readMutationResponse(
         response,
         'Unable to update task.',
-        expireMutationSession,
+        handleSessionExpired,
       )
       if (!result.data || typeof result.data !== 'object') {
         throw new Error('The task response was invalid.')
@@ -479,7 +479,7 @@ function App() {
       await readMutationResponse(
         response,
         'Unable to delete task.',
-        expireMutationSession,
+        handleSessionExpired,
       )
       deleteTriggerRef.current = null
       setDeleteCandidate(null)

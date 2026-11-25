@@ -41,6 +41,7 @@ Add a single authentication page with Login and Register tabs, opening on Login.
 - The login API sets an HttpOnly cookie with a one-hour lifetime. The frontend must send credentialed requests for authentication and protected task APIs; it must not read or store the auth token.
 - Scope the login cookie to `/` so protected task routes receive it and logout clears the same cookie path.
 - Restore a session by loading the protected task list when the app opens. A 401 means the visitor is unauthenticated and should see Login. Do not add a separate current-user endpoint as part of this feature.
+- If the initial protected task-list verification fails for a reason other than 401, keep it retryable and do not interpret it as either authenticated or unauthenticated; it must not grant a successful session or expose the task workspace.
 - The login response supplies the user's name. Keep only that non-secret display name in per-tab session storage so it remains visible after a page reload; clear it after logout or a protected-request 401.
 - Show the user's name and a Logout button in the task workspace's top-right area.
 - A 401 from a protected task request returns the app to Login and displays a session-expired message.
