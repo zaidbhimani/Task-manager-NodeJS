@@ -42,7 +42,8 @@ export const getTask = async (req, res, next) => {
             completed,
             title ?? null,
             sortBy,
-            order
+            order,
+            req.user.id
         );
         return res.status(200).json({
             success: true,
@@ -62,7 +63,7 @@ export const addTask = async (req, res, next) => {
         if (typeof title !== "string" || title.trim() === "") {
             throw new AppError("Title is required", 400);
         }
-        const task = await addTitle(title.trim());
+        const task = await addTitle(title.trim(), req.user.id);
         return res.status(201).json({
             success: true,
             message: "Task created successfully",
@@ -103,7 +104,7 @@ export const updateTask = async (req, res, next) => {
             ...req.body,
             ...(title !== undefined && { title: title.trim() }),
             id
-        });
+        }, req.user.id);
         if (!updatedTask) {
             throw new AppError("Task not found", 404);
         }
@@ -129,7 +130,7 @@ export const deleteTask = async (req, res, next) => {
             throw new AppError("Invalid task ID", 400);
         }
 
-        const deletedTask = await deleteTaskService(id);
+        const deletedTask = await deleteTaskService(id, req.user.id);
         if (!deletedTask) {
             throw new AppError("Task not found", 404);
         }

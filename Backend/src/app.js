@@ -5,19 +5,23 @@ import cors from "cors";
 import taskRouter from "./routes/taskRoutes.js";
 import errorMiddleware from "./middleware/middleware.js";
 import notFoundMiddleware from "./middleware/notFoundMiddleware.js";
+import authRouter from "./routes/authRoutes.js";
+import cookieParser from "cookie-parser";
 const app = express();
 const PORT = "3000";
+import "dotenv/config";
 
-app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin || origin === "http://localhost:5173") {
-            callback(null, "http://localhost:5173");
-            return;
-        }
-        callback(null, false);
-    },
-}));
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+    credentials: true
+  })
+);
+
 app.use(express.json());
+app.use(cookieParser());
+
+app.use("/api/auth",authRouter);
 
 app.use(taskRouter);
 
